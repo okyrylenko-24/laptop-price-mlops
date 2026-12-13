@@ -1,0 +1,243 @@
+# PIPELINE DEFINITION
+# Name: laptop-price-prediction
+# Description: Laptop price prediction using Decision Tree
+# Inputs:
+#    cpu: str [Default: 'Intel Core i7']
+#    gpu: str [Default: 'RTX 3050']
+#    ram: int [Default: 16.0]
+#    storage: int [Default: 512.0]
+components:
+  comp-load-data:
+    executorLabel: exec-load-data
+    outputDefinitions:
+      artifacts:
+        dataset:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-predict-price:
+    executorLabel: exec-predict-price
+    inputDefinitions:
+      artifacts:
+        model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        cpu:
+          parameterType: STRING
+        gpu:
+          parameterType: STRING
+        ram:
+          parameterType: NUMBER_INTEGER
+        storage:
+          parameterType: NUMBER_INTEGER
+    outputDefinitions:
+      parameters:
+        Output:
+          parameterType: NUMBER_DOUBLE
+  comp-train-model:
+    executorLabel: exec-train-model
+    inputDefinitions:
+      artifacts:
+        dataset:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      artifacts:
+        model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+deploymentSpec:
+  executors:
+    exec-load-data:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - load_data
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.4.0'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"'  &&\
+          \  python3 -m pip install --quiet --no-warn-script-location 'numpy==1.26.4'\
+          \ 'pandas==2.2.3' 'scikit-learn==1.5.2' 'joblib==1.4.2' && \"$0\" \"$@\"\
+          \n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef load_data(dataset: Output[Dataset]):\n    import pandas as pd\n\
+          \n    url = (\n        \"https://raw.githubusercontent.com/\"\n        \"\
+          alexeygrigorev/datasets/master/laptops.csv\"\n    )\n\n    df = pd.read_csv(url)\n\
+          \n    df = df[[\"CPU\", \"RAM\", \"Storage\", \"GPU\", \"Final Price\"]]\n\
+          \n    df[\"GPU\"] = df[\"GPU\"].fillna(\"Not specified\")\n    df = df.dropna()\n\
+          \n    df.to_csv(dataset.path, index=False)\n\n    print(f\"Loaded laptops:\
+          \ {len(df)}\")\n    print(df.head())\n\n"
+        image: python:3.10-slim
+    exec-predict-price:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - predict_price
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.4.0'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"'  &&\
+          \  python3 -m pip install --quiet --no-warn-script-location 'numpy==1.26.4'\
+          \ 'pandas==2.2.3' 'scikit-learn==1.5.2' 'joblib==1.4.2' && \"$0\" \"$@\"\
+          \n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef predict_price(\n    model: Input[Model],\n    cpu: str,\n   \
+          \ ram: int,\n    storage: int,\n    gpu: str\n) -> float:\n    import joblib\n\
+          \n    regressor = joblib.load(model.path)\n\n    laptop = {\n        \"\
+          CPU\": cpu,\n        \"RAM\": ram,\n        \"Storage\": storage,\n    \
+          \    \"GPU\": gpu\n    }\n\n    price = float(regressor.predict([laptop])[0])\n\
+          \n    print(f\"Laptop configuration: {laptop}\")\n    print(f\"Predicted\
+          \ price: {price:.2f} EUR\")\n\n    return round(price, 2)\n\n"
+        image: python:3.10-slim
+    exec-train-model:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - train_model
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.4.0'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"'  &&\
+          \  python3 -m pip install --quiet --no-warn-script-location 'numpy==1.26.4'\
+          \ 'pandas==2.2.3' 'scikit-learn==1.5.2' 'joblib==1.4.2' && \"$0\" \"$@\"\
+          \n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef train_model(\n    dataset: Input[Dataset],\n    model: Output[Model]\n\
+          ):\n    import pandas as pd\n    import joblib\n\n    from sklearn.feature_extraction\
+          \ import DictVectorizer\n    from sklearn.tree import DecisionTreeRegressor\n\
+          \    from sklearn.pipeline import make_pipeline\n    from sklearn.model_selection\
+          \ import train_test_split\n    from sklearn.metrics import mean_absolute_error\n\
+          \n    df = pd.read_csv(dataset.path)\n\n    X = df.drop(columns=[\"Final\
+          \ Price\"]).to_dict(\"records\")\n    y = df[\"Final Price\"]\n\n    X_train,\
+          \ X_test, y_train, y_test = train_test_split(\n        X, y,\n        test_size=0.2,\n\
+          \        random_state=42\n    )\n\n    regressor = make_pipeline(\n    \
+          \    DictVectorizer(),\n        DecisionTreeRegressor(\n            max_depth=8,\n\
+          \            random_state=42\n        )\n    )\n\n    regressor.fit(X_train,\
+          \ y_train)\n\n    predictions = regressor.predict(X_test)\n    mae = mean_absolute_error(y_test,\
+          \ predictions)\n\n    joblib.dump(regressor, model.path)\n\n    print(f\"\
+          Training samples: {len(X_train)}\")\n    print(f\"Testing samples: {len(X_test)}\"\
+          )\n    print(f\"Mean absolute error: {mae:.2f} EUR\")\n    print(\"Model\
+          \ saved successfully\")\n\n"
+        image: python:3.10-slim
+pipelineInfo:
+  description: Laptop price prediction using Decision Tree
+  name: laptop-price-prediction
+root:
+  dag:
+    tasks:
+      load-data:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-load-data
+        taskInfo:
+          name: load-data
+      predict-price:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-predict-price
+        dependentTasks:
+        - train-model
+        inputs:
+          artifacts:
+            model:
+              taskOutputArtifact:
+                outputArtifactKey: model
+                producerTask: train-model
+          parameters:
+            cpu:
+              componentInputParameter: cpu
+            gpu:
+              componentInputParameter: gpu
+            ram:
+              componentInputParameter: ram
+            storage:
+              componentInputParameter: storage
+        taskInfo:
+          name: predict-price
+      train-model:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-train-model
+        dependentTasks:
+        - load-data
+        inputs:
+          artifacts:
+            dataset:
+              taskOutputArtifact:
+                outputArtifactKey: dataset
+                producerTask: load-data
+        taskInfo:
+          name: train-model
+  inputDefinitions:
+    parameters:
+      cpu:
+        defaultValue: Intel Core i7
+        isOptional: true
+        parameterType: STRING
+      gpu:
+        defaultValue: RTX 3050
+        isOptional: true
+        parameterType: STRING
+      ram:
+        defaultValue: 16.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      storage:
+        defaultValue: 512.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.4.0

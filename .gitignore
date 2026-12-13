@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+
+.idea/
+
+manifests/
+
+.env
+.env.*
+*.kubeconfig
+deploykf/

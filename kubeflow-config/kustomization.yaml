@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../manifests/example
+
+images:
+  - name: gcr.io/ml-pipeline/minio
+    newName: ghcr.io/coollabsio/minio
+    newTag: RELEASE.2025-10-15T17-29-55Z
+
+patches:
+  - target:
+      kind: Deployment
+      name: workflow-controller
+      namespace: kubeflow
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/args/3
+        value: quay.io/argoproj/argoexec:v3.4.17

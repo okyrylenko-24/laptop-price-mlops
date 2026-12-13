@@ -1,0 +1,86 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: deploykf-app-of-apps
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: deploykf-app-of-apps
+    app.kubernetes.io/part-of: deploykf
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/deployKF/deployKF.git
+    targetRevision: v0.1.5
+    path: .
+    plugin:
+      name: deploykf
+      parameters:
+        - name: source_version
+          string: "0.1.5"
+        - name: values_files
+          array:
+            - ./sample-values.yaml
+        - name: values
+          string: |
+            argocd:
+              namespace: argocd
+              project: default
+
+            deploykf_dependencies:
+              istio:
+                charts:
+                  istioBase:
+                    repository: https://blob.istio.io/istio-release/charts
+                  istioDaemon:
+                    repository: https://blob.istio.io/istio-release/charts
+              kyverno:
+                images:
+                  kubectl:
+                    repository: docker.io/bitnamilegacy/kubectl
+                    tag: "1.26.15-debian-12-r4"
+
+            deploykf_core:
+              deploykf_dashboard:
+                navigation:
+                  documentationItems:
+                    - text: deployKF Website
+                      desc: The tool that deployed your ML platform!
+                      link: https://github.com/deployKF/deployKF
+                    - text: Laptop Price Prediction Dataset
+                      desc: Dataset used in MLOps laboratory work 3
+                      link: https://github.com/alexeygrigorev/datasets/blob/master/laptops.csv
+
+              deploykf_istio_gateway:
+                charts:
+                  istioGateway:
+                    repository: https://blob.istio.io/istio-release/charts
+              deploykf_auth:
+                images:
+                  kubectl:
+                    repository: docker.io/bitnamilegacy/kubectl
+
+            deploykf_opt:
+              deploykf_minio:
+                images:
+                  minio:
+                    repository: docker.io/bitnamilegacy/minio
+                  minioMc:
+                    repository: docker.io/bitnamilegacy/minio-client
+                  kubectl:
+                    repository: docker.io/bitnamilegacy/kubectl
+                  shell:
+                    repository: docker.io/bitnamilegacy/os-shell
+              deploykf_mysql:
+                images:
+                  kubectl:
+                    repository: docker.io/bitnamilegacy/kubectl
+
+            kubeflow_tools:
+              tensorboards:
+                images:
+                  kubeRbacProxy:
+                    repository: quay.io/brancz/kube-rbac-proxy
+                    tag: "v0.8.0"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd

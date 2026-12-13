@@ -1,0 +1,7 @@
+[
+  {
+    "op": "replace",
+    "path": "/spec/template/spec/containers/0/args/3",
+    "value": "quay.io/argoproj/argoexec:v3.4.17"
+  }
+]
