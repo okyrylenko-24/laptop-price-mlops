@@ -176,15 +176,13 @@ root:
   dag:
     tasks:
       load-data:
-        cachingOptions:
-          enableCache: true
+        cachingOptions: {}
         componentRef:
           name: comp-load-data
         taskInfo:
           name: load-data
       predict-price:
-        cachingOptions:
-          enableCache: true
+        cachingOptions: {}
         componentRef:
           name: comp-predict-price
         dependentTasks:
@@ -207,8 +205,7 @@ root:
         taskInfo:
           name: predict-price
       train-model:
-        cachingOptions:
-          enableCache: true
+        cachingOptions: {}
         componentRef:
           name: comp-train-model
         dependentTasks:

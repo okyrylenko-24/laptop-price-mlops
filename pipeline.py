@@ -124,11 +124,11 @@ def laptop_pipeline(
     storage: int = 512,
     gpu: str = "RTX 3050"
 ):
-    data_task = load_data()
+    data_task = load_data().set_caching_options(False)
 
     train_task = train_model(
         dataset=data_task.outputs["dataset"]
-    )
+    ).set_caching_options(False)
 
     predict_price(
         model=train_task.outputs["model"],
@@ -136,7 +136,7 @@ def laptop_pipeline(
         ram=ram,
         storage=storage,
         gpu=gpu
-    )
+    ).set_caching_options(False)
 
 
 if __name__ == "__main__":
